@@ -160,6 +160,11 @@
                         <Setter Property="Canvas.Left" Value="{Binding X}"/>
                         <Setter Property="Canvas.Top" Value="{Binding Y}"/>
                         <Setter Property="Panel.ZIndex" Value="{Binding Z}"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Detached}" Value="True">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
                     </Style>
                 </ItemsControl.ItemContainerStyle>
                 <ItemsControl.ItemTemplate>
@@ -257,7 +262,7 @@
                 Background="#E6FFFFFF" CornerRadius="10" IsHitTestVisible="False">
             <TextBlock FontFamily="{StaticResource UiFont}" FontSize="12" Foreground="#6E695F">
                 <Run Text="{Binding Count, Mode=OneWay}" FontWeight="SemiBold"/>
-                <Run Text=" lístků  ·  dvojklik = nový  ·  Esc = hotovo  ·  pravé tlačítko = barva"/>
+                <Run Text=" lístků  ·  dvojklik = nový  ·  Esc = hotovo  ·  pravé tlačítko = barva  ·  vytáhni lístek ven z okna = na plochu"/>
             </TextBlock>
         </Border>
     </Grid>

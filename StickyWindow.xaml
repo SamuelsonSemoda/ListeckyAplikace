@@ -1,0 +1,70 @@
+<Window x:Class="Listecky.StickyWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Lístek" Width="250" MinHeight="250" SizeToContent="Height"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        ShowInTaskbar="False" WindowStartupLocation="Manual" UseLayoutRounding="True">
+    <Window.Resources>
+        <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI</FontFamily>
+        <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+        <Style x:Key="Tool" TargetType="Button">
+            <Setter Property="Width" Value="28"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="B" CornerRadius="8" Background="Transparent">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="#18000000"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="Placeholder" TargetType="TextBlock">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Text}" Value="">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+
+    <Grid Background="Transparent" MouseLeftButtonDown="Root_Down" MouseRightButtonUp="Root_RightUp"
+          MouseEnter="Hover_Enter" MouseLeave="Hover_Leave">
+        <Grid Margin="20" MinHeight="210">
+            <Border Background="{Binding Brush}" CornerRadius="14">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="26" ShadowDepth="8" Direction="270" Opacity="0.3" Color="#3A3226"/>
+                </Border.Effect>
+            </Border>
+            <Border CornerRadius="14" IsHitTestVisible="False" Background="#14FFFFFF"/>
+            <TextBlock Style="{StaticResource Placeholder}" Text="Napiš něco…" Margin="17,38,16,0" VerticalAlignment="Top"
+                       FontFamily="{StaticResource UiFont}" FontSize="15" Foreground="#70000000" IsHitTestVisible="False"/>
+            <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap"
+                     Margin="16,38,16,18" Padding="0" VerticalAlignment="Top" Background="Transparent" BorderThickness="0"
+                     Foreground="#2B2620" CaretBrush="#2B2620" FontFamily="{StaticResource UiFont}" FontSize="15"
+                     KeyDown="Text_KeyDown"/>
+            <StackPanel x:Name="Tools" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top"
+                        Margin="0,6,8,0" Opacity="0">
+                <Button Style="{StaticResource Tool}" Click="Pin_Click" ToolTip="Vždy navrchu">
+                    <TextBlock x:Name="PinIcon" Text="&#xE718;" FontFamily="{StaticResource IconFont}" FontSize="14" Foreground="#6E695F"/>
+                </Button>
+                <Button Style="{StaticResource Tool}" Click="Back_Click" ToolTip="Vrátit na nástěnku">
+                    <TextBlock Text="&#xE73F;" FontFamily="{StaticResource IconFont}" FontSize="14" Foreground="#6E695F"/>
+                </Button>
+                <Button Style="{StaticResource Tool}" Click="Del_Click" ToolTip="Smazat lístek">
+                    <TextBlock Text="&#xE74D;" FontFamily="{StaticResource IconFont}" FontSize="14" Foreground="#6E695F"/>
+                </Button>
+            </StackPanel>
+            <Border Width="64" Height="18" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="12,-9,0,0"
+                    CornerRadius="3" Background="#B8FFFFFF" BorderBrush="#18000000" BorderThickness="1" IsHitTestVisible="False"/>
+        </Grid>
+    </Grid>
+</Window>

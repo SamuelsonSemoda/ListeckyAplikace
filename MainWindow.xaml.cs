@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -8,14 +9,17 @@ namespace Listecky;
 
 public partial class MainWindow : Window
 {
-    static readonly (string Name, string Hex)[] Colors =
+    internal static readonly (string Name, string Hex)[] Colors =
     {
         ("Žlutá", "#FFE066"), ("Růžová", "#FFB3C7"), ("Mátová", "#A8E6CF"),
         ("Modrá", "#A6D8FF"), ("Oranžová", "#FFC98B"), ("Fialová", "#D4C1FF"),
     };
 
     readonly MainViewModel _vm = new();
-    Note? _drag; Point _start, _origin;
+    Note? _drag; Point _start, _origin, _grab;
+    readonly Dictionary<Note, StickyWindow> _stickies = new();
+    System.Windows.Forms.NotifyIcon? _tray;
+    bool _exiting;
 
     public MainWindow()
     {
@@ -24,7 +28,9 @@ public partial class MainWindow : Window
         try { Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/icon.ico")); } catch { }
         Board.Background = MakeBoard();
         Loaded += (_, _) => Dispatcher.BeginInvoke(Home, DispatcherPriority.ApplicationIdle);
-        Closing += (_, _) => _vm.Save();
+        Closing += OnClosing;
+        SetupTray();
+        foreach (var n in _vm.Notes.Where(n => n.Detached).ToList()) OpenSticky(n);
     }
 
     // ---------- podklad s tečkovanou mřížkou ----------
@@ -50,10 +56,11 @@ public partial class MainWindow : Window
     void Home()
     {
         double cx = 550, cy = 360;
-        if (_vm.Notes.Count > 0)
+        var vis = _vm.Notes.Where(n => !n.Detached).ToList();
+        if (vis.Count > 0)
         {
-            cx = (_vm.Notes.Min(n => n.X) + _vm.Notes.Max(n => n.X) + 210) / 2;
-            cy = (_vm.Notes.Min(n => n.Y) + _vm.Notes.Max(n => n.Y) + 210) / 2;
+            cx = (vis.Min(n => n.X) + vis.Max(n => n.X) + 210) / 2;
+            cy = (vis.Min(n => n.Y) + vis.Max(n => n.Y) + 210) / 2;
         }
         Scroller.ScrollToHorizontalOffset(cx - Scroller.ViewportWidth / 2);
         Scroller.ScrollToVerticalOffset(cy - Scroller.ViewportHeight / 2);
@@ -105,7 +112,7 @@ public partial class MainWindow : Window
         var fe = (FrameworkElement)sender;
         if (fe.DataContext is not Note n) return;
         Keyboard.ClearFocus();
-        _drag = n; _start = e.GetPosition(Board); _origin = new Point(n.X, n.Y);
+        _grab = e.GetPosition(fe); _drag = n; _start = e.GetPosition(Board); _origin = new Point(n.X, n.Y);
         fe.CaptureMouse();
     }
 
@@ -120,8 +127,15 @@ public partial class MainWindow : Window
 
     void Note_Up(object sender, MouseButtonEventArgs e)
     {
-        _drag = null;
+        var n = _drag; _drag = null;
         ((FrameworkElement)sender).ReleaseMouseCapture();
+        if (n == null) return;
+        var p = e.GetPosition(this);
+        if (!new Rect(-8, -40, ActualWidth + 16, ActualHeight + 48).Contains(p))
+        {
+            var dip = ToDip(PointToScreen(p));            // puštěno mimo okno => na plochu
+            Detach(n, new Point(dip.X - _grab.X, dip.Y - _grab.Y));
+        }
     }
 
     void Note_RightUp(object sender, MouseButtonEventArgs e)
@@ -143,6 +157,9 @@ public partial class MainWindow : Window
             m.Items.Add(mi);
         }
         m.Items.Add(new Separator());
+        var pop = new MenuItem { Header = "Vytáhnout na plochu" };
+        pop.Click += (_, _) => Detach(n, ToDip(fe.PointToScreen(new Point(0, 0))));
+        m.Items.Add(pop);
         var dup = new MenuItem { Header = "Duplikovat" };
         dup.Click += (_, _) => AddNote(n.Hex, new Point(n.X + 30, n.Y + 30), n.Text);
         var del = new MenuItem { Header = "Smazat" };
@@ -170,6 +187,91 @@ public partial class MainWindow : Window
         {
             AddAtCenter(Colors[0].Hex); e.Handled = true;
         }
+    }
+
+    // ---------- lístky na ploše ----------
+    Point ToDip(Point px)
+    {
+        var ct = PresentationSource.FromVisual(this)?.CompositionTarget;
+        return ct != null ? ct.TransformFromDevice.Transform(px) : px;
+    }
+
+    Point ViewCenter() => new(Scroller.HorizontalOffset + Scroller.ViewportWidth / 2,
+                              Scroller.VerticalOffset + Scroller.ViewportHeight / 2);
+
+    internal void Detach(Note n, Point screenDip)
+    {
+        n.DeskX = screenDip.X; n.DeskY = screenDip.Y; n.Detached = true;
+        _vm.Select(null);
+        OpenSticky(n);
+    }
+
+    void OpenSticky(Note n)
+    {
+        if (_stickies.ContainsKey(n)) return;
+        var w = new StickyWindow(n, this);
+        _stickies[n] = w;
+        w.Show(); w.Activate();
+    }
+
+    internal void Attach(Note n)
+    {
+        if (_stickies.Remove(n, out var w)) { w.Quiet = true; w.Close(); }
+        ReturnToBoard(n);
+    }
+
+    internal void OnStickyClosed(Note n) { _stickies.Remove(n); ReturnToBoard(n); }
+
+    void ReturnToBoard(Note n)
+    {
+        var c = ViewCenter();
+        n.X = Math.Clamp(c.X - 105 + Random.Shared.Next(-30, 30), 0, 2990);
+        n.Y = Math.Clamp(c.Y - 105 + Random.Shared.Next(-30, 30), 0, 1990);
+        n.Detached = false;
+        _vm.BringToFront(n);
+        ShowBoard();
+        _vm.Select(n);
+    }
+
+    internal void DeleteNote(Note n)
+    {
+        if (_stickies.Remove(n, out var w)) { w.Quiet = true; w.Close(); }
+        _vm.Remove(n);
+        if (!IsVisible && !_vm.Notes.Any(x => x.Detached)) ShowBoard();
+    }
+
+    internal void ShowBoard()
+    {
+        Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+    }
+
+    void SetupTray()
+    {
+        System.Drawing.Icon ico;
+        try { ico = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!) ?? System.Drawing.SystemIcons.Application; }
+        catch { ico = System.Drawing.SystemIcons.Application; }
+        _tray = new System.Windows.Forms.NotifyIcon { Icon = ico, Text = "Lístečky", Visible = true };
+        var menu = new System.Windows.Forms.ContextMenuStrip();
+        menu.Items.Add("Otevřít nástěnku", null, (_, _) => ShowBoard());
+        menu.Items.Add("Ukončit", null, (_, _) => { _exiting = true; Close(); });
+        _tray.ContextMenuStrip = menu;
+        _tray.DoubleClick += (_, _) => ShowBoard();
+    }
+
+    void OnClosing(object? sender, CancelEventArgs e)
+    {
+        _vm.Save();
+        if (!_exiting && _vm.Notes.Any(n => n.Detached))
+        {
+            e.Cancel = true;   // lístky na ploše zůstanou žít, aplikace se schová do oznamovací oblasti
+            Hide();
+            return;
+        }
+        foreach (var w in _stickies.Values.ToList()) { w.Quiet = true; w.Close(); }
+        _tray?.Dispose();
+        Application.Current.Shutdown();
     }
 
     // ---------- pomocné ----------
