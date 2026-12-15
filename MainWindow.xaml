@@ -1,0 +1,264 @@
+<Window x:Class="Listecky.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Lístečky" Width="1100" Height="720" MinWidth="620" MinHeight="420"
+        Background="#F3F1EC" TextOptions.TextFormattingMode="Ideal" UseLayoutRounding="True"
+        PreviewKeyDown="Window_PreviewKeyDown">
+    <Window.Resources>
+        <SolidColorBrush x:Key="{x:Static SystemColors.ControlBrushKey}" Color="#F3F1EC"/>
+        <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI</FontFamily>
+        <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+
+        <!-- barevná tečka pro nový lístek -->
+        <Style x:Key="Dot" TargetType="Button">
+            <Setter Property="Width" Value="30"/>
+            <Setter Property="Height" Value="30"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid Background="Transparent">
+                            <Ellipse x:Name="D" Width="20" Height="20" Fill="{TemplateBinding Background}"
+                                     Stroke="#26000000" StrokeThickness="1"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="D" Property="Width" Value="26"/>
+                                <Setter TargetName="D" Property="Height" Value="26"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ikonové tlačítko -->
+        <Style x:Key="IconBtn" TargetType="Button">
+            <Setter Property="Width" Value="34"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="B" CornerRadius="9" Background="Transparent">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="#14000000"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="B" Property="Background" Value="#24000000"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- vyhledávací pole -->
+        <Style x:Key="Search" TargetType="TextBox">
+            <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Foreground" Value="#2B2620"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border Background="#F1EFEA" CornerRadius="9" Padding="10,0" Height="34" Width="200">
+                            <Grid>
+                                <TextBlock x:Name="Hint" Text="Hledat v lístcích…" Foreground="#8A857B"
+                                           VerticalAlignment="Center" Visibility="Collapsed" IsHitTestVisible="False"/>
+                                <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="Text" Value="">
+                                <Setter TargetName="Hint" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- tenké posuvníky -->
+        <Style x:Key="Invisible" TargetType="RepeatButton">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="ScrollBar">
+            <Setter Property="Width" Value="12"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Grid Background="Transparent">
+                            <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Command="ScrollBar.PageUpCommand" Style="{StaticResource Invisible}"/>
+                                </Track.DecreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb>
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Border Background="#40000000" CornerRadius="4" Margin="2"/>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Command="ScrollBar.PageDownCommand" Style="{StaticResource Invisible}"/>
+                                </Track.IncreaseRepeatButton>
+                            </Track>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="Orientation" Value="Horizontal">
+                                <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="False"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="Orientation" Value="Horizontal">
+                    <Setter Property="Width" Value="Auto"/>
+                    <Setter Property="Height" Value="12"/>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="EmptyHint" TargetType="StackPanel">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Count}" Value="0">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="Placeholder" TargetType="TextBlock">
+            <Setter Property="Visibility" Value="Collapsed"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Text}" Value="">
+                    <Setter Property="Visibility" Value="Visible"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <!-- nástěnka -->
+        <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+            <ItemsControl x:Name="Board" Width="3200" Height="2200" ItemsSource="{Binding Notes}"
+                          PreviewMouseLeftButtonDown="Board_PreviewDown">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><Canvas/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemContainerStyle>
+                    <Style TargetType="ContentPresenter">
+                        <Setter Property="Canvas.Left" Value="{Binding X}"/>
+                        <Setter Property="Canvas.Top" Value="{Binding Y}"/>
+                        <Setter Property="Panel.ZIndex" Value="{Binding Z}"/>
+                    </Style>
+                </ItemsControl.ItemContainerStyle>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border x:Name="Root" Width="210" MinHeight="210" CornerRadius="14" BorderThickness="2"
+                                BorderBrush="Transparent" Background="Transparent" Cursor="SizeAll"
+                                Opacity="{Binding Opacity}" RenderTransformOrigin="0.5,0.5"
+                                PreviewMouseLeftButtonDown="Note_PreviewDown" MouseLeftButtonDown="Note_Down"
+                                MouseMove="Note_Move" MouseLeftButtonUp="Note_Up" MouseRightButtonUp="Note_RightUp">
+                            <Border.RenderTransform>
+                                <TransformGroup>
+                                    <ScaleTransform x:Name="Sc" ScaleX="1" ScaleY="1"/>
+                                    <RotateTransform Angle="{Binding Rotation}"/>
+                                </TransformGroup>
+                            </Border.RenderTransform>
+                            <Grid>
+                                <Border Background="{Binding Brush}" CornerRadius="11">
+                                    <Border.Effect>
+                                        <DropShadowEffect BlurRadius="26" ShadowDepth="8" Direction="270" Opacity="0.22" Color="#3A3226"/>
+                                    </Border.Effect>
+                                </Border>
+                                <Border CornerRadius="11" IsHitTestVisible="False" Background="#14FFFFFF"/>
+                                <TextBlock Style="{StaticResource Placeholder}" Text="Napiš něco…" Margin="17,30,16,0"
+                                           VerticalAlignment="Top" FontFamily="{StaticResource UiFont}" FontSize="15"
+                                           Foreground="#70000000" IsHitTestVisible="False"/>
+                                <TextBox Text="{Binding Text, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True"
+                                         TextWrapping="Wrap" Margin="16,30,16,18" Padding="0" VerticalAlignment="Top"
+                                         Background="Transparent" BorderThickness="0" Foreground="#2B2620" CaretBrush="#2B2620"
+                                         FontFamily="{StaticResource UiFont}" FontSize="15" KeyDown="Text_KeyDown"/>
+                                <!-- lepicí páska -->
+                                <Border Width="64" Height="18" VerticalAlignment="Top" HorizontalAlignment="Center"
+                                        Margin="0,-9,0,0" CornerRadius="3" Background="#B8FFFFFF" BorderBrush="#18000000"
+                                        BorderThickness="1" IsHitTestVisible="False" RenderTransformOrigin="0.5,0.5">
+                                    <Border.RenderTransform><RotateTransform Angle="-2"/></Border.RenderTransform>
+                                </Border>
+                            </Grid>
+                        </Border>
+                        <DataTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                <Setter TargetName="Root" Property="BorderBrush" Value="#3B82F6"/>
+                            </DataTrigger>
+                            <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation Storyboard.TargetName="Sc" Storyboard.TargetProperty="ScaleX"
+                                                         From="0.82" To="1" Duration="0:0:0.25">
+                                            <DoubleAnimation.EasingFunction><BackEase Amplitude="0.5" EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                        <DoubleAnimation Storyboard.TargetName="Sc" Storyboard.TargetProperty="ScaleY"
+                                                         From="0.82" To="1" Duration="0:0:0.25">
+                                            <DoubleAnimation.EasingFunction><BackEase Amplitude="0.5" EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </EventTrigger>
+                        </DataTemplate.Triggers>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <!-- prázdný stav -->
+        <StackPanel Style="{StaticResource EmptyHint}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+            <TextBlock Text="Nástěnka je prázdná" FontFamily="{StaticResource UiFont}" FontSize="26" FontWeight="SemiBold"
+                       Foreground="#9A958A" HorizontalAlignment="Center"/>
+            <TextBlock Text="Dvakrát klikni kamkoli a přilepíš první lístek" FontFamily="{StaticResource UiFont}" FontSize="15"
+                       Foreground="#A9A499" HorizontalAlignment="Center" Margin="0,6,0,0"/>
+        </StackPanel>
+
+        <!-- plovoucí panel nástrojů -->
+        <Border HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,18,0,0" Padding="14,6"
+                Background="#FFFFFF" CornerRadius="16">
+            <Border.Effect><DropShadowEffect BlurRadius="28" ShadowDepth="6" Direction="270" Opacity="0.16" Color="#3A3226"/></Border.Effect>
+            <StackPanel Orientation="Horizontal" TextBlock.FontFamily="{StaticResource UiFont}">
+                <TextBlock Text="Nový lístek" Foreground="#8A857B" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <Button Style="{StaticResource Dot}" Background="#FFE066" Tag="#FFE066" ToolTip="Žlutý (Ctrl+N)" Click="NewNote_Click"/>
+                <Button Style="{StaticResource Dot}" Background="#FFB3C7" Tag="#FFB3C7" ToolTip="Růžový" Click="NewNote_Click"/>
+                <Button Style="{StaticResource Dot}" Background="#A8E6CF" Tag="#A8E6CF" ToolTip="Mátový" Click="NewNote_Click"/>
+                <Button Style="{StaticResource Dot}" Background="#A6D8FF" Tag="#A6D8FF" ToolTip="Modrý" Click="NewNote_Click"/>
+                <Button Style="{StaticResource Dot}" Background="#FFC98B" Tag="#FFC98B" ToolTip="Oranžový" Click="NewNote_Click"/>
+                <Button Style="{StaticResource Dot}" Background="#D4C1FF" Tag="#D4C1FF" ToolTip="Fialový" Click="NewNote_Click"/>
+                <Rectangle Width="1" Height="22" Fill="#E4E1DA" Margin="10,0"/>
+                <Button Style="{StaticResource IconBtn}" Command="{Binding DeleteSelectedCommand}" ToolTip="Smazat vybraný lístek (Del)">
+                    <TextBlock Text="&#xE74D;" FontFamily="{StaticResource IconFont}" FontSize="16" Foreground="#4A463F"/>
+                </Button>
+                <Rectangle Width="1" Height="22" Fill="#E4E1DA" Margin="10,0"/>
+                <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" FontSize="14" Foreground="#8A857B"
+                           VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBox Style="{StaticResource Search}" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}"/>
+            </StackPanel>
+        </Border>
+
+        <!-- stavový štítek -->
+        <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="18,0,0,16" Padding="12,6"
+                Background="#E6FFFFFF" CornerRadius="10" IsHitTestVisible="False">
+            <TextBlock FontFamily="{StaticResource UiFont}" FontSize="12" Foreground="#6E695F">
+                <Run Text="{Binding Count, Mode=OneWay}" FontWeight="SemiBold"/>
+                <Run Text=" lístků  ·  dvojklik = nový  ·  Esc = hotovo  ·  pravé tlačítko = barva"/>
+            </TextBlock>
+        </Border>
+    </Grid>
+</Window>
